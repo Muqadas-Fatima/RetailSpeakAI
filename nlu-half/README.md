@@ -46,6 +46,8 @@ API docs: `http://localhost:8000/docs` (FastAPI auto-generated OpenAPI UI).
 | `POST` | `/v1/orders` | Validate, sign, save a confirmed order, and decrement stock atomically |
 | `GET` | `/v1/orders?store_id=...` | Customers: their own orders; owners: every confirmed order in the store |
 | `GET` | `/v1/orders/{order_id}` | Order detail with lines; another customer receives `404` |
+| `GET` | `/v1/catalog/products?store_id=...` | Active storefront catalog with real product ids, names, prices and stock |
+| `GET` | `/v1/owner/products?store_id=...` | Owner inventory (includes inactive products; `low_stock=true` filter) |
 | `GET` | `/healthz` | Liveness |
 | `GET` | `/readyz` | Readiness (checks DB + Redis connectivity) |
 
@@ -55,6 +57,11 @@ handshake). Roles accepted: `customer`, `service` (the latter for a
 dialogue-manager/BFF calling on a customer's behalf), and `owner` for the
 order read endpoints. Customer ids are derived deterministically from
 `store_id + Cognito sub`, so no client-supplied customer id is trusted.
+
+The catalog routes are read-only and query the live `products` table, so the
+storefront renders the same ids, names and prices the validation gate uses.
+`GET /v1/catalog/products` returns only active products; the owner inventory
+route also returns inactive rows and the low-stock threshold.
 
 ### Typical turn sequence a frontend should drive
 
@@ -128,6 +135,8 @@ pytest
   derivation, stock decrement, stock-race rollback, and dialog confirmation.
 - `test_orders_api.py` — `POST`/`GET /v1/orders`: catalog restamping, customer
   scoping, owner visibility, `404` isolation, and `409`/`422` error paths.
+- `test_catalog_api.py` — storefront catalog (active products, search/category,
+  store scoping) and owner inventory (inactive products, low-stock filter).
 - `test_security.py` — tokens without a subject are rejected; role checks are
   enforced before any handler runs.
 - `test_turn_pipeline.py` — typed vs spoken channel, WebSocket protocol, ASR

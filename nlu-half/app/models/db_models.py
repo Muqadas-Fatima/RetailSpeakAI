@@ -67,12 +67,19 @@ class Product(Base):
     # Additional free-text aliases (e.g. "chawal", "basmati") folded into
     # the embedding input at index time — see rag_service.build_embedding_text.
     aliases: Mapped[str | None] = mapped_column(Text, nullable=True)
+    category: Mapped[str] = mapped_column(
+        String(64), nullable=False, default="general", server_default="general"
+    )
 
     unit: Mapped[str] = mapped_column(String(32), nullable=False)  # kg, pcs, dozen, litre, ...
     price: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
     in_stock_qty: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False, default=0)
+    low_stock_threshold: Mapped[float] = mapped_column(
+        Numeric(10, 2), nullable=False, default=Decimal("5"), server_default="5"
+    )
     max_order_qty: Mapped[float | None] = mapped_column(Numeric(10, 2), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # BGE-Small-EN-v1.5 is 384-dim — TDD §2.4, §14.
     embedding: Mapped[list[float] | None] = mapped_column(Vector(384), nullable=True)

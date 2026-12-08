@@ -19,7 +19,7 @@ from fastapi.responses import JSONResponse
 from app.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.security import AuthenticatedUser, get_current_user
-from app.routers import nlu, orders, rag, voice_ws
+from app.routers import catalog, nlu, orders, owner, rag, voice_ws
 
 settings = get_settings()
 
@@ -53,8 +53,10 @@ app.add_middleware(
 
 register_exception_handlers(app)
 
+app.include_router(catalog.router)
 app.include_router(nlu.router)
 app.include_router(orders.router)
+app.include_router(owner.router)
 app.include_router(rag.router)
 app.include_router(voice_ws.router)
 
