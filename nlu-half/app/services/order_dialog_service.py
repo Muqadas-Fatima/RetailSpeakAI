@@ -34,7 +34,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.exceptions import LlmGroundingUnavailable
 from app.schemas.llm import GroundAndAssembleRequest
 from app.schemas.order import DraftOrderJSON, OrderIntent, OrderLineItem
-from app.services import llm_grounding_service, order_builder_service, validation_service
+from app.services import (
+    llm_grounding_service,
+    order_builder_service,
+    order_persistence_service,
+    validation_service,
+)
 
 MAX_REMEMBERED_TURNS = 20
 
@@ -242,12 +247,16 @@ async def process_turn(
     customer_id: uuid.UUID | None = None,
     turn_id: str | None = None,
     write_file: bool = True,
+    persist: bool = False,
 ) -> dict:
     language_mix = language_mix or []
     transcript = (transcript or "").strip()
     state: dict[str, Any] = await store.init_if_absent(
         session_id, str(store_id), str(customer_id) if customer_id else None
     )
+    # Keep the session record honest about how this turn arrived; typed turns
+    # must be "chat", not the old hardcoded "voice".
+    state["channel"] = channel
     lines: list[dict] = [dict(l) for l in state.get("draft_order_lines", [])]
     pending: list[dict] = [dict(p) for p in state.get("ambiguous_items", [])]
     processed: list[str] = list(state.get("processed_turns", []))
@@ -284,7 +293,62 @@ async def process_turn(
             result["reason"] = "confirm_blocked_by_question"
             return result                                    # nothing changes: the question is still open
         if result["status"] == "ready_to_confirm":
-            result.update(status="confirmed", blocks_confirmation=False, reason="customer_confirmed")
+            if persist:
+                try:
+                    persisted = await order_persistence_service.persist_confirmed_order(
+                        db,
+                        order=order_persistence_service.unsigned_confirmed_order(result["order"]),
+                        store_id=store_id,
+                        customer_id=customer_id,
+                    )
+                except order_persistence_service.InsufficientStockError as exc:
+                    # Stock changed between rendering the draft and the locked
+                    # re-check. Keep the draft and any questions so the customer
+                    # can adjust, and do not clear the session.
+                    result.update(
+                        status="validation_failed",
+                        blocks_confirmation=True,
+                        reason="insufficient_stock",
+                        validation_errors=[
+                            {
+                                "line_id": None,
+                                "raw_mention": None,
+                                "reason": (
+                                    f"only {s['available']:g} of {s['name']} left "
+                                    f"(you asked for {s['requested']:g})"
+                                ),
+                                "code": "insufficient_stock",
+                            }
+                            for s in exc.shortages
+                        ],
+                    )
+                    return result
+                except order_persistence_service.OrderPersistenceError as exc:
+                    result.update(
+                        status="validation_failed",
+                        blocks_confirmation=True,
+                        reason=exc.code,
+                        validation_errors=[
+                            {
+                                "line_id": None,
+                                "raw_mention": None,
+                                "reason": str(exc),
+                                "code": exc.code,
+                            }
+                        ],
+                    )
+                    return result
+
+                result.update(
+                    status="confirmed",
+                    blocks_confirmation=False,
+                    reason="customer_confirmed",
+                    order_id=str(persisted.order_id),
+                    order_number=persisted.order_number,
+                )
+            else:
+                result.update(status="confirmed", blocks_confirmation=False, reason="customer_confirmed")
+
             if write_file:
                 result["file"] = str(order_builder_service.write_confirmed_order_json(result))
                 order_builder_service.write_order_json(result)

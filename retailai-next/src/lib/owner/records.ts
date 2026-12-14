@@ -37,6 +37,7 @@ import {
   setPurchaseOrderStatus,
   updateOrderStatus,
 } from "./store";
+import { fetchLiveOrders } from "./api";
 
 /**
  * Builds a repository bound to a live slice of the centralized owner store, so
@@ -106,9 +107,20 @@ export const ORDER_CHANNEL_OPTIONS: FilterOption[] = [
   { value: "counter", label: "Counter" },
 ];
 
-export const fetchOrders = storeCollection<OwnerOrder>(() => ownerState().orders, {
-  searchFields: ["reference", "customerName", "riderName", "status", "channel"],
+const ORDER_SEARCH_FIELDS = ["reference", "customerName", "riderName", "status", "channel"];
+const OWNER_LIVE = process.env.NEXT_PUBLIC_OWNER_LIVE === "true";
+
+const fetchMockOrders = storeCollection<OwnerOrder>(() => ownerState().orders, {
+  searchFields: ORDER_SEARCH_FIELDS,
 });
+
+/** Real backend when NEXT_PUBLIC_OWNER_LIVE=true, demo data otherwise. */
+export const fetchOrders: CollectionFetcher<OwnerOrder> = OWNER_LIVE
+  ? async (query) => {
+      const orders = await fetchLiveOrders();
+      return runQuery(orders, query, { searchFields: ORDER_SEARCH_FIELDS });
+    }
+  : fetchMockOrders;
 
 /** Order workflow mutations (frontend-only, centralized state). */
 export async function setOrderStatus(input: { id: string; status: string }) {
