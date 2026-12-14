@@ -21,3 +21,5 @@ venv/
 *.zip
 .next/
 nlu-half/.env
+
+opencode.json
