@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     payment_env: str = "sandbox"
 
+    # CORS: websites allowed to call this backend (comma-separated)
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+
     # Database
     database_url: str = "postgresql+asyncpg://user:password@localhost:5432/retailspeak"
 
