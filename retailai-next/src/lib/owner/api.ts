@@ -6,7 +6,7 @@
 import { getAccessToken } from "@/lib/cognito";
 import type { InventoryRecord, OrderChannel, OwnerOrder } from "@/lib/owner/records";
 
-// TODO: confirm with M2/M3 which env variable holds the backend HTTP address.
+// Backend address from M3: http://localhost:8000
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export async function ownerGet<T>(path: string): Promise<T> {
