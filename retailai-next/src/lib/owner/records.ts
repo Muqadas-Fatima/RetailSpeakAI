@@ -37,7 +37,7 @@ import {
   setPurchaseOrderStatus,
   updateOrderStatus,
 } from "./store";
-import { fetchLiveOrders } from "./api";
+import { fetchLiveInventory, fetchLiveOrders } from "./api";
 
 /**
  * Builds a repository bound to a live slice of the centralized owner store, so
@@ -191,9 +191,19 @@ export const STOCK_STATUS_OPTIONS: FilterOption[] = [
   { value: "out_of_stock", label: "Out of Stock" },
 ];
 
-export const fetchInventory = storeCollection<InventoryRecord>(() => ownerState().inventory, {
-  searchFields: ["productName", "sku", "category", "status"],
+const INVENTORY_SEARCH_FIELDS = ["productName", "sku", "category", "status"];
+
+const fetchMockInventory = storeCollection<InventoryRecord>(() => ownerState().inventory, {
+  searchFields: INVENTORY_SEARCH_FIELDS,
 });
+
+/** Real backend when NEXT_PUBLIC_OWNER_LIVE=true, demo data otherwise. */
+export const fetchInventory: CollectionFetcher<InventoryRecord> = OWNER_LIVE
+  ? async (query) => {
+      const items = await fetchLiveInventory();
+      return runQuery(items, query, { searchFields: INVENTORY_SEARCH_FIELDS });
+    }
+  : fetchMockInventory;
 
 export async function adjustStock(input: { id: string; onHand: number; reorderLevel: number }) {
   adjustInventory(input.id, input.onHand, input.reorderLevel);

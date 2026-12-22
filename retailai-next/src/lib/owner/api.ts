@@ -47,15 +47,14 @@ const STAGE_TO_STATUS: Record<string, string> = {
 };
 
 type BackendProduct = {
-  id: string;
-  productName: string;
-  sku?: string;
-  category?: string;
-  onHand: number;
-  unit?: string;
-  reorderLevel?: number;
-  status?: string;
-  updatedAt?: string;
+  product_id: string;
+  name_en: string;
+  category?: string | null;
+  unit?: string | null;
+  in_stock_qty: number;
+  low_stock_threshold?: number | null;
+  is_active?: boolean;
+  updated_at?: string | null;
 };
 
 function toChannel(value: string | undefined): OrderChannel {
@@ -78,18 +77,22 @@ export function toOwnerOrder(o: BackendOrder): OwnerOrder {
 }
 
 export function toInventoryRecord(p: BackendProduct): InventoryRecord {
-  const reorder = p.reorderLevel ?? 0;
+  const qty = Number(p.in_stock_qty ?? 0);
+  const reorder = Number(p.low_stock_threshold ?? 0);
+  let status = "in_stock";
+  if (qty <= 0) status = "out_of_stock";
+  else if (reorder > 0 && qty <= reorder / 2) status = "critical";
+  else if (reorder > 0 && qty <= reorder) status = "low";
   return {
-    id: p.id,
-    productName: p.productName,
-    sku: p.sku ?? "",
+    id: p.product_id,
+    productName: p.name_en,
+    sku: p.product_id.slice(0, 8).toUpperCase(),
     category: p.category ?? "",
-    onHand: p.onHand,
+    onHand: qty,
     unit: p.unit ?? "pcs",
     reorderLevel: reorder,
-    status:
-      p.status ?? (p.onHand <= 0 ? "out_of_stock" : p.onHand <= reorder ? "low" : "in_stock"),
-    updatedAt: p.updatedAt ?? new Date().toISOString(),
+    status,
+    updatedAt: p.updated_at ?? new Date().toISOString(),
   };
 }
 
@@ -101,4 +104,17 @@ export async function fetchLiveOrders(): Promise<OwnerOrder[]> {
     `/v1/orders?store_id=${STORE_ID}&limit=200`,
   );
   return data.orders.map(toOwnerOrder);
+}
+
+export async function fetchLiveInventory(): Promise<InventoryRecord[]> {
+  const all: InventoryRecord[] = [];
+  const pageSize = 200;
+  for (let offset = 0; offset < 5000; offset += pageSize) {
+    const data = await ownerGet<{ products: BackendProduct[]; count: number }>(
+      `/v1/owner/products?store_id=${STORE_ID}&limit=${pageSize}&offset=${offset}`,
+    );
+    all.push(...data.products.map(toInventoryRecord));
+    if (data.products.length < pageSize) break;
+  }
+  return all;
 }
