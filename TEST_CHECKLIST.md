@@ -12,11 +12,11 @@ not run against a live login. **Not tested** = reason given.
 |---|---|---|---|---|
 | 1 | Owner pages compile | `npx tsc --noEmit` prints no errors | Pass | |
 | 2 | Lint on my files | 0 errors on `api.ts` and `records.ts` | Pass | 2 warnings, 0 errors |
-| 3 | Owner orders page, demo data | Orders list opens, search and filters work | Not tested: login needs Cognito | |
-| 4 | Owner inventory page, demo data | Products list opens | Not tested: login needs Cognito |  |
+| 3 | Owner orders page, demo data | Orders list opens, search and filters work | Pass(Demo Data) | |
+| 4 | Owner inventory page, demo data | Products list opens | Pass(Demo Data) |  |
 | 5 | Owner orders reads `GET /v1/orders` | Real orders listed | Code only | Mapper written from M1's `orders.py`; live test needs Cognito |
 | 6 | Owner inventory reads `GET /v1/owner/products` | Real products and stock listed | Code only | Mapper written from M1's `owner.py` and `catalog.py`; live test needs Cognito |
-| 7 | Switch back to demo data | `NEXT_PUBLIC_OWNER_LIVE=false` shows demo data | Not tested: login needs Cognito | |
+| 7 | Switch back to demo data | `NEXT_PUBLIC_OWNER_LIVE=false` shows demo data | Pass(Demo Data) | |
 
 ## B. Needs the full system and AWS Cognito login
 
